@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cielo romántico ✨</title>
+  <style>
+    :root{
+      --bg1:#050510;
+      --bg2:#0b0d24;
+      --gold:#ffcc4d;
+      --soft:#ffd98e;
+      --white: #ffffff;
+    }
+    *{ box-sizing: border-box; }
+    html,body{ height: 100%; margin:0; }
+
+    body{
+      background: radial-gradient(1200px 600px at 50% 70%, var(--bg2), var(--bg1));
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial;
+      overflow: hidden;
+      color: var(--white);
+    }
+
+    #starsCanvas{ position: fixed; inset: 0; z-index: 0; display:block; }
+    .sky-layer{ position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+
+    .bubble{
+      position: absolute;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      pointer-events: auto;
+      user-select: none;
+      animation: float linear infinite, fadeIn .8s ease-out;
+      text-shadow: 0 2px 10px rgba(0,0,0,.55), 0 0 6px rgba(255, 204, 77, .65);
+      opacity: 0;
+      animation-fill-mode: forwards;
+    }
+
+    .phrase{ font-weight: 700; letter-spacing: .5px; color: var(--soft); }
+    .phrase.small{ font-size: 14px; }
+    .phrase.medium{ font-size: 20px; }
+    .phrase.big{ font-size: clamp(22px, 4.5vw, 42px); color: var(--gold); }
+
+    .photo{
+      width: clamp(56px, 11vw, 120px);
+      height: clamp(56px, 11vw, 120px);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 24px rgba(255, 200, 60, .25);
+      border: 2px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      opacity: 0;
+      animation: fadeIn .8s ease-out, float linear infinite;
+      animation-fill-mode: forwards;
+    }
+    .photo img{ width:100%; height:100%; object-fit: cover; display:block; }
+
+    .trail{
+      position: absolute; width: 120px; height: 2px; transform-origin: left center;
+      background: linear-gradient(90deg, var(--white), rgba(255,255,255,0));
+      opacity: .8; filter: drop-shadow(0 0 6px var(--white));
+      animation: shoot 1200ms ease-in forwards;
+      z-index: 3;
+    }
+
+    @keyframes float{
+      0%{ transform: translate(-50%, -50%) translate(0,0); }
+      50%{ transform: translate(-50%, -50%) translate(6px,-12px); }
+      100%{ transform: translate(-50%, -50%) translate(0,0); }
+    }
+
+    @keyframes fadeIn{
+      from{ opacity: 0; transform: scale(0.8) translate(-50%, -50%); }
+      to{ opacity: 1; transform: scale(1) translate(-50%, -50%); }
+    }
+
+    @keyframes shoot{
+      0%{ opacity:.0; }
+      8%{ opacity:1; }
+      100%{ opacity:0; transform: translateX(300px); }
+    }
+
+    .hud{
+      position: fixed; left: 16px; right:16px; bottom:16px; display:flex; gap:8px; justify-content:center; z-index: 5;
+    }
+    .btn{
+      pointer-events: auto; cursor: pointer; border:0; padding:10px 14px; border-radius: 999px;
+      background: rgba(255,255,255,.08); color:#fff; font-weight:600; backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    .btn:hover{ background: rgba(255,255,255,.14); }
+
+    .title{
+      position: fixed; top: 20px; width: 100%; text-align:center; z-index:4; letter-spacing: .5px;
+      font-weight: 800; color: var(--soft); text-shadow: 0 2px 10px rgba(0,0,0,.45);
+    }
+    .title small{ display:block; font-weight:600; opacity:.75; }
+  </style>
+</head>
+<body>
+  <canvas id="starsCanvas" aria-hidden="true"></canvas>
+  <div class="title">
+    Te Amo ⭐ <small>Toca el cielo para una estrella fugaz</small>
+  </div>
+  <div id="layer" class="sky-layer"></div>
+  <div class="hud">
+    <button class="btn" id="btnStar">🌠 Estrella fugaz</button>
+    <button class="btn" id="btnShuffle">🔀 Reordenar</button>
+    <button class="btn" id="btnMusic">🎵 Música</button>
+  </div>
+
+  <!-- Música de fondo -->
+  <audio id="bgMusic" loop>
+    <source src="musica/sparks.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    const phrases = [
+      "Te amo",
+      "Me encantas",
+      "Eres preciosa",
+      "Mi vida",
+      "Amor de mi vida",
+      "Por ti cambiaré"
+    ];
+
+    // 👉 Usa tus fotos aquí
+    const imageUrls = [
+      "fotos/beso.jpg",
+      "fotos/corazon.jpg",
+      "fotos/juntos.jpg"
+    ];
+
+    const BUBBLE_COUNT = 18;
+
+    const canvas = document.getElementById('starsCanvas');
+    const ctx = canvas.getContext('2d');
+    let W, H, stars = [];
+
+    function resize(){
+      W = canvas.width = window.innerWidth; 
+      H = canvas.height = window.innerHeight; 
+      const density = Math.floor((W * H) / 9000);
+      stars = Array.from({length:density}, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.2 + 0.2,
+        tw: Math.random() * 1,
+        s: Math.random() * 0.4 + 0.05
+      }));
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function drawStars(){
+      ctx.clearRect(0,0,W,H);
+      for(const st of stars){
+        st.tw += st.s;
+        const alpha = 0.5 + Math.sin(st.tw) * 0.5;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(drawStars);
+    }
+    drawStars();
+
+    const layer = document.getElementById('layer');
+    function rand(min,max){ return Math.random()*(max-min)+min; }
+
+    function placeBubble(el){
+      const x = rand(6, 94);
+      const y = rand(8, 90);
+      el.style.left = x + 'vw';
+      el.style.top  = y + 'vh';
+      el.style.animationDuration = rand(6,12).toFixed(2) + 's';
+      el.style.animationDelay = rand(-6, 0).toFixed(2) + 's';
+      el.style.rotate = rand(-6,6).toFixed(2) + 'deg';
+    }
+
+    function spawnPhrase(text){
+      const span = document.createElement('span');
+      span.className = 'bubble phrase ' + (Math.random()>.8? 'big' : Math.random()>.5? 'medium' : 'small');
+      span.textContent = text;
+      placeBubble(span);
+      layer.appendChild(span);
+    }
+
+    function spawnPhoto(url){
+      const div = document.createElement('div');
+      div.className = 'bubble photo';
+      div.innerHTML = `<img alt="Foto" loading="lazy" src="${url}"/>`;
+      placeBubble(div);
+      layer.appendChild(div);
+    }
+
+    function populate(){
+      layer.innerHTML = '';
+      const items = [...phrases, ...imageUrls];
+      for(let i=0; i<BUBBLE_COUNT; i++){
+        const pick = items[Math.floor(Math.random()*items.length)];
+        if(typeof pick === 'string' && (pick.endsWith('.jpg') || pick.endsWith('.png')) && Math.random()>.45){
+          spawnPhoto(pick);
+        } else {
+          const text = typeof pick === 'string' ? pick : phrases[Math.floor(Math.random()*phrases.length)];
+          spawnPhrase(text);
+        }
+      }
+    }
+    populate();
+
+    function shootingStar(){
+      const el = document.createElement('div');
+      el.className = 'trail';
+      const top = rand(10, 70);
+      const left = rand(-10, 40);
+      el.style.top = top + 'vh';
+      el.style.left = left + 'vw';
+      el.style.rotate = rand(-25,-12) + 'deg';
+      document.body.appendChild(el);
+      setTimeout(()=> el.remove(), 1200);
+    }
+
+    window.addEventListener('click', shootingStar);
+    document.getElementById('btnStar').addEventListener('click', shootingStar);
+    document.getElementById('btnShuffle').addEventListener('click', populate);
+
+    // 🎵 Música al primer clic
+    const music = document.getElementById('bgMusic');
+    document.getElementById('btnMusic').addEventListener('click', ()=> music.play());
+    document.body.addEventListener("click", () => {
+      music.play().catch(()=>{});
+    }, { once:true });
+  </script>
+</body>
+</html>
